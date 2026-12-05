@@ -1,0 +1,1 @@
+ALTER TABLE player_saves ADD COLUMN steps_taken INTEGER NOT NULL DEFAULT 0;
