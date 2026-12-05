@@ -11,7 +11,7 @@ const BTN_DOWN: u8 = 1 << 1;
 const BTN_LEFT: u8 = 1 << 2;
 const BTN_RIGHT: u8 = 1 << 3;
 
-// 0 = Rumput, 1 = Dinding, 2 = Lantai Es
+// 0 = Rumput, 1 = Dinding, 2 = Lantai Es, 3 = Angin
 const MAP: [[u8; 15]; 10] = [
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
@@ -21,7 +21,7 @@ const MAP: [[u8; 15]; 10] = [
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
     [1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+    [1, 0, 0, 0, 0, 3, 3, 3, 3, 3, 0, 0, 0, 0, 1],
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
 ];
 
@@ -42,6 +42,16 @@ pub struct GameEngine {
     trainer_dir: Vec2,
     spotted: bool,
     input_mask: u8,
+    steps_taken: u32,
+    last_tile: (i32, i32),
+}
+
+fn tile_of(pos: Vec2) -> (i32, i32) {
+    // Pakai titik tengah sprite (offset 8), sama seperti tile_at di update()
+    (
+        ((pos.x + 8.0).floor() as i32).div_euclid(16),
+        ((pos.y + 8.0).floor() as i32).div_euclid(16),
+    )
 }
 
 #[wasm_bindgen]
@@ -56,6 +66,8 @@ impl GameEngine {
             trainer_dir: Vec2::new(-1.0, 0.0),
             spotted: false,
             input_mask: 0,
+            steps_taken: 0,
+            last_tile: tile_of(Vec2::new(pos_x, pos_y)),
         };
         engine.render();
         engine
@@ -81,6 +93,14 @@ impl GameEngine {
         self.player_pos.y
     }
 
+    pub fn get_steps(&self) -> u32 {
+        self.steps_taken
+    }
+
+    pub fn set_steps(&mut self, steps: u32) {
+        self.steps_taken = steps;
+    }
+
     pub fn update(&mut self) {
         let mut input = Vec2::new(0.0, 0.0);
         if self.input_mask & BTN_UP != 0 {
@@ -95,6 +115,8 @@ impl GameEngine {
         if self.input_mask & BTN_RIGHT != 0 {
             input.x += 1.0;
         }
+        const WIND_X: f32 = 0.5;
+        const WIND_Y: f32 = 0.0;
 
         let tile = self.tile_at(self.player_pos.x + 8.0, self.player_pos.y + 8.0);
         if tile == 2 {
@@ -106,7 +128,12 @@ impl GameEngine {
             self.player_vel = input.normalize().scale(1.5);
         }
 
+        if tile == 3 {
+            self.player_vel = self.player_vel.add(Vec2::new(WIND_X, WIND_Y));
+        }
+
         let mut next = self.player_pos.add(self.player_vel);
+
         if self.hits_wall(next.x, self.player_pos.y) {
             self.player_vel = self.player_vel.slide_along_wall(Vec2::new(1.0, 0.0));
             next.x = self.player_pos.x;
@@ -116,6 +143,12 @@ impl GameEngine {
             next.y = self.player_pos.y;
         }
         self.player_pos = next;
+
+        let current_tile = tile_of(self.player_pos);
+        if current_tile != self.last_tile {
+            self.steps_taken += 1;
+            self.last_tile = current_tile;
+        }
 
         self.spotted = trainer_can_see(
             self.trainer_pos,
@@ -166,6 +199,7 @@ impl GameEngine {
                 let c = match MAP[ty][tx] {
                     1 => [45, 90, 55, 255],
                     2 => [165, 225, 250, 255],
+                    3 => [190, 170, 240, 255],
                     _ => [130, 200, 100, 255],
                 };
                 self.draw_rect(tx as i32 * 16, ty as i32 * 16, 16, 16, c);

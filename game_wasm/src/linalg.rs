@@ -79,12 +79,10 @@ pub fn trainer_can_see(
     let d = player_pos.sub(trainer_pos);
     let dist = d.norm();
 
-    // Di luar jangkauan
     if dist > range {
         return false;
     }
 
-    // Pemain tepat di posisi trainer: arah tidak terdefinisi, anggap terlihat
     if dist < 1e-6 {
         return true;
     }
