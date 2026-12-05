@@ -67,7 +67,7 @@ impl GameEngine {
             spotted: false,
             input_mask: 0,
             steps_taken: 0,
-            last_tile: (0, 0),
+            last_tile: tile_of(Vec2::new(pos_x, pos_y)),
         };
         engine.render();
         engine
