@@ -42,6 +42,16 @@ pub struct GameEngine {
     trainer_dir: Vec2,
     spotted: bool,
     input_mask: u8,
+    steps_taken: u32,
+    last_tile: (i32, i32),
+}
+
+fn tile_of(pos: Vec2) -> (i32, i32) {
+    // Pakai titik tengah sprite (offset 8), sama seperti tile_at di update()
+    (
+        ((pos.x + 8.0).floor() as i32).div_euclid(16),
+        ((pos.y + 8.0).floor() as i32).div_euclid(16),
+    )
 }
 
 #[wasm_bindgen]
@@ -56,6 +66,8 @@ impl GameEngine {
             trainer_dir: Vec2::new(-1.0, 0.0),
             spotted: false,
             input_mask: 0,
+            steps_taken: 0,
+            last_tile: (0, 0),
         };
         engine.render();
         engine
@@ -79,6 +91,14 @@ impl GameEngine {
 
     pub fn get_pos_y(&self) -> f32 {
         self.player_pos.y
+    }
+
+    pub fn get_steps(&self) -> u32 {
+        self.steps_taken
+    }
+
+    pub fn set_steps(&mut self, steps: u32) {
+        self.steps_taken = steps;
     }
 
     pub fn update(&mut self) {
@@ -116,6 +136,12 @@ impl GameEngine {
             next.y = self.player_pos.y;
         }
         self.player_pos = next;
+
+        let current_tile = tile_of(self.player_pos);
+        if current_tile != self.last_tile {
+            self.steps_taken += 1;
+            self.last_tile = current_tile;
+        }
 
         self.spotted = trainer_can_see(
             self.trainer_pos,

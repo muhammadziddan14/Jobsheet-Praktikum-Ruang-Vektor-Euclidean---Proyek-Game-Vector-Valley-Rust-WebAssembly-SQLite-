@@ -52,14 +52,19 @@ struct AuthRes {
 }
 
 #[derive(Serialize)]
-struct ErrRes {
-    error: String,
+struct AuthRes {
+    user_id: i64,
+    pos_x: f32,
+    pos_y: f32,
+    steps_taken: i64,
 }
 
 #[derive(Deserialize)]
 struct SaveReq {
     pos_x: f32,
     pos_y: f32,
+    #[serde(default)]
+    steps_taken: i64,
 }
 
 fn api_error(status: StatusCode, message: &str) -> ApiError {
@@ -119,6 +124,20 @@ fn migrate_passwords(conn: &mut Connection) -> Result<(), Box<dyn std::error::Er
     Ok(())
 }
 
+fn migrate_stats(conn: &mut Connection) -> Result<(), Box<dyn std::error::Error>> {
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let has_column = tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM pragma_table_info('player_saves') WHERE name = 'steps_taken')",
+        [],
+        |row| row.get::<_, bool>(0),
+    )?;
+    if !has_column {
+        tx.execute_batch(include_str!("../../migrations/02_add_stats.sql"))?;
+    }
+    tx.commit()?;
+    Ok(())
+}
+
 fn resolve_paths() -> (PathBuf, PathBuf) {
     if Path::new("../public").is_dir() {
         (PathBuf::from("game.db"), PathBuf::from("../public"))
@@ -135,6 +154,7 @@ async fn main() {
     let init_sql = include_str!("../../migrations/01_init.sql");
     conn.execute_batch(init_sql).expect("Gagal menjalankan migrasi SQLite");
     migrate_passwords(&mut conn).expect("Gagal menjalankan migrasi kata sandi");
+    migrate_stats(&mut conn).expect("Gagal menjalankan migrasi statistik");
 
     let state = Arc::new(AppState {
         db: Mutex::new(conn),
@@ -223,6 +243,20 @@ fn authenticate(db: &Mutex<Connection>, req: AuthReq) -> Result<AuthRes, ApiErro
         pos_x,
         pos_y,
     })
+
+    let (pos_x, pos_y, steps_taken) = conn
+        .query_row(
+            "SELECT pos_x, pos_y, steps_taken FROM player_saves WHERE user_id = ?1",
+            [user_id],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .map_err(internal_error)?;
+    Ok(AuthRes {
+        user_id,
+        pos_x,
+        pos_y,
+        steps_taken,
+    })
 }
 
 async fn login_or_register(
@@ -301,8 +335,8 @@ async fn save_progress(
     };
     let conn = lock(&state.db)?;
     let affected = conn.execute(
-        "UPDATE player_saves SET pos_x = ?1, pos_y = ?2, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?3",
-        params![req.pos_x, req.pos_y, user_id],
+        "UPDATE player_saves SET pos_x = ?1, pos_y = ?2, steps_taken = ?3, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?4",
+        params![req.pos_x, req.pos_y, req.steps_taken.max(0), user_id],
     ).map_err(internal_error)?;
     if affected == 0 {
         return Err(api_error(
