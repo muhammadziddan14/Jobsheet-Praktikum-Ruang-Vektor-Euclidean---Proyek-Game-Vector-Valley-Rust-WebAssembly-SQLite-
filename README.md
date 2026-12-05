@@ -168,3 +168,10 @@ Unggah hasil pekerjaanmu pada penugasan di **Microsoft Teams** dengan menyertaka
 2. **Berkas `server/game.db`** hasil pengujianmu sendiri di dalam paket pengumpulan (berisi minimal satu akun dengan nama atau NIM-mu, serta kolom baru hasil migrasi SQLite). *(Catatan: apabila kamu juga meng-commit ke Git pribadi, file `.db` ada di `.gitignore`, sehingga perlu ditambahkan eksplisit dengan `git add -f server/game.db`.)*
 3. **Penjelasan singkat (3-5 kalimat)** di bagian bawah `README.md` (dan pada Isian 5.1 di Jobsheet) mengenai **modifikasi vektor** yang kamu buat.
 4. **Berkas [`docs/JOBSHEET_BAB3_VECTOR_VALLEY.docx`](docs/JOBSHEET_BAB3_VECTOR_VALLEY.docx)** yang telah diisi lengkap (potongan kode, tangkapan layar yang menunjukkan terminal, peramban, dan isi `game.db`, serta jawaban analisis).
+
+
+---
+
+## Penjelasan Modifikasi Vektor (Wind Zone)
+
+Modifikasi yang dibuat adalah zona angin (tile 3, berwarna ungu) pada `MAP` yang memberi dorongan vektor konstan w = (0.5, 0) pada kecepatan pemain di setiap frame. Konsep yang dipakai adalah penjumlahan vektor Bab 3, yaitu kecepatan akhir v' = v + w, diterapkan lewat `player_vel.add(Vec2::new(WIND_X, WIND_Y))`. Kecepatan hasil penjumlahan tetap melewati `slide_along_wall`, sehingga pemain yang terdorong ke dinding meluncur menyusuri dinding tanpa menembusnya. Pada pengujian, pemain yang diam di area ungu bergeser ke kanan, berjalan ke kiri menjadi lebih lambat (-1,5 + 0,5 = -1,0), dan berjalan ke kanan menjadi lebih cepat (1,5 + 0,5 = 2,0).
